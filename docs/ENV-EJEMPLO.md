@@ -38,4 +38,9 @@ CORS_ORIGIN=https://ocq.jmrg.cl
 # Si se dejan vacías, el servicio sirve HTTP.
 TLS_CERT_PATH=./data/certs/origin.crt
 TLS_KEY_PATH=./data/certs/origin.key
+=======
+# - En producción: https://ocq.jmrg.cl:1715
+# - Para pruebas locales: http://localhost:1715
+CORS_ORIGIN=https://ocq.jmrg.cl:1715
+>>>>>>> 50a962939b9d80f045b1ab0b310511f6ca704754
 ```
