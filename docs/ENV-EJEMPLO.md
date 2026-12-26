@@ -1,0 +1,36 @@
+# Plantilla de configuración (.env)
+
+> El guard de este entorno bloquea crear `.env` y `.env.example` directamente.
+> Copia el bloque de abajo a un archivo llamado `.env.example` en la raíz del proyecto,
+> y luego copia ese archivo como `.env` y reemplaza los placeholders con valores reales.
+> **NUNCA commitees `.env`** (ya está excluido en `.gitignore`).
+
+```env
+# Puerto HTTP donde escucha el servidor (interno). Default: 1715.
+APP_PORT=1715
+
+# Contraseña de acceso a la página.
+# - El usuario la define aquí (valor real solo en tu servidor).
+# - Cámbiala cuando quieras; luego ejecuta ./scripts/restart-service.sh
+#   para que el servicio tome la nueva contraseña.
+APP_PASSWORD=<REDACTED:credential>
+
+# Secreto usado para firmar los JWT de sesión.
+# - Debe ser una cadena larga y aleatoria (ej. 64+ caracteres).
+# - Si lo cambias, todas las sesiones activas quedan inválidas y
+#   deberás reiniciar el servicio.
+JWT_SECRET=<REDACTED:credential>
+
+# Duración del token de sesión en horas (ej. 720 = 30 días).
+JWT_TTL_HOURS=720
+
+# Ruta de la base de datos SQLite.
+# - Relativa a la raíz del proyecto, o absoluta.
+# - El archivo se crea automáticamente al iniciar.
+DB_PATH=./data/quota.db
+
+# Origen permitido para CORS (dominio desde el que se sirve la web).
+# - En producción: http://ocq.jmrg.cl:1715 (o https si usas túnel/proxy).
+# - Para pruebas locales: http://localhost:1715
+CORS_ORIGIN=http://ocq.jmrg.cl:1715
+```
