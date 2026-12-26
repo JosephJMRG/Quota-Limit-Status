@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import { loadConfig } from './config.js';
 import { createDb, closeDb } from './db.js';
 import { createHandler } from './api.js';
@@ -12,11 +14,15 @@ try {
 }
 
 const db = createDb(config.dbPath);
-const server = http.createServer(createHandler(config, db));
+const handler = createHandler(config, db);
+const server = (config.tlsCertPath && config.tlsKeyPath)
+  ? https.createServer({ cert: fs.readFileSync(config.tlsCertPath), key: fs.readFileSync(config.tlsKeyPath) }, handler)
+  : http.createServer(handler);
 
 server.listen(config.appPort, '0.0.0.0', () => {
   const port = server.address().port;
-  console.log(`Page-QuotaLimit v1.1 escuchando en http://0.0.0.0:${port} (db: ${config.dbPath})`);
+  const protocol = (config.tlsCertPath && config.tlsKeyPath) ? 'https' : 'http';
+  console.log(`Page-QuotaLimit v1.1 escuchando en ${protocol}://0.0.0.0:${port} (db: ${config.dbPath})`);
 });
 
 let closing = false;

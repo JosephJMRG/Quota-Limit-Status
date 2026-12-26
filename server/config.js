@@ -57,6 +57,18 @@ export function loadConfig(env = process.env) {
   const dbPathValue = get('DB_PATH', './data/quota.db');
   const dbPath = path.isAbsolute(dbPathValue) ? dbPathValue : path.resolve(rootDir, dbPathValue);
 
+  const tlsCertPathValue = get('TLS_CERT_PATH', '');
+  const tlsKeyPathValue = get('TLS_KEY_PATH', '');
+  if ((tlsCertPathValue && !tlsKeyPathValue) || (!tlsCertPathValue && tlsKeyPathValue)) {
+    throw new Error('Configuración inválida: TLS_CERT_PATH y TLS_KEY_PATH deben definirse juntos.');
+  }
+  const tlsCertPath = tlsCertPathValue
+    ? (path.isAbsolute(tlsCertPathValue) ? tlsCertPathValue : path.resolve(rootDir, tlsCertPathValue))
+    : null;
+  const tlsKeyPath = tlsKeyPathValue
+    ? (path.isAbsolute(tlsKeyPathValue) ? tlsKeyPathValue : path.resolve(rootDir, tlsKeyPathValue))
+    : null;
+
   return {
     rootDir,
     appPort,
@@ -64,6 +76,8 @@ export function loadConfig(env = process.env) {
     key: cfg.key,
     ttlHours,
     dbPath,
-    corsOrigin: get('CORS_ORIGIN', 'http://ocq.jmrg.cl:1715'),
+    corsOrigin: get('CORS_ORIGIN', 'https://ocq.jmrg.cl'),
+    tlsCertPath,
+    tlsKeyPath,
   };
 }
