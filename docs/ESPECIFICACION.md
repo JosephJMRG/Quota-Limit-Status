@@ -1,5 +1,10 @@
 # Especificación — Page-QuotaLimit
 
+| Campo | Valor |
+|---|---|
+| Proyecto | Page-QuotaLimit |
+| Versión doc | 1.1 |
+
 ## 1. Contexto
 Herramienta personal para llevar control de IPs públicas cuyo “Free Limit”/cuota se agotó al rotar IPs (reinicio de router). Se necesita saber cuándo vuelven a estar disponibles.
 
@@ -26,12 +31,18 @@ Herramienta personal para llevar control de IPs públicas cuyo “Free Limit”/
 ### RF-02 Alta de IP
 - Formulario: IP (texto/textarea), nota (máx 14 chars), tag (`Consumed|200k|Unknown`).
 - Alta individual o **múltiple**: una IP por línea; se ignoran líneas vacías y espacios.
+- Formato de línea (compatible hacia atrás):
+  - `IP` (línea simple).
+  - `IP - Limit reached - HH:MM` o `IP - Not Limit reached - HH:MM` (separador `-` o `|`, sin distinguir mayúsculas).
+  - `HH:MM` es la **hora del reloj a la que se registró que esa IP entró en límite**, no tiempo restante; se recibe en hora local de la zona configurada y se guarda en UTC en `limit_reached_at` (ver §7).
+  - Si la línea trae estado sin `HH:MM`: `limit_reached_at = now`. Si trae `HH:MM` sin estado: se asume `Limit reached`. `HH:MM` inválido: se reporta y omite esa línea.
+  - Línea simple sin estado ni hora: conserva el comportamiento anterior (`limit_reached = 1`, `limit_reached_at = now`).
 - Comportamiento lote:
   - Se agregan las IPs válidas no duplicadas.
   - Duplicadas (existentes o repetidas en el lote) se **omiten**.
   - Se muestra resumen: agregadas N / omitidas M y cuáles.
   - Se hace **highlight** temporal en la lista sobre las IPs existentes que colisionaron (scroll a la primera).
-  - Líneas inválidas: se reportan y se omiten; se agregan las válidas (comportamiento tolerante). *Confirmar si se prefiere “todo o nada”.*
+  - Líneas inválidas: se reportan y se omiten; se agregan las válidas (comportamiento tolerante, **decisión aceptada**, no “todo o nada”).
 - Nota y tag se aplican al lote completo.
 
 ### RF-03 Detección de IP pública
@@ -43,19 +54,20 @@ Herramienta personal para llevar control de IPs públicas cuyo “Free Limit”/
 - Implementación en cliente (fetch a endpoint público con timeout); la persistencia ocurre solo al agregar.
 
 ### RF-04 Edición
-- Editar IP, nota y/o tag.
-- Validar formato; si la IP editada colisiona con otra existente → rechazar y resaltar la colisionada.
+- Editar IP, nota, tag y estado de límite (`limit_reached`).
+- Acción manual para pasar una IP activa a `Limit reached` (con `HH:MM` opcional del registro, por defecto ahora) o volver a `Not Limit reached` (conservando `limit_reached_at` como dato informativo).
+- Validar formato y duplicados igual que en alta; si la IP editada colisiona con otra existente → rechazar y resaltar la colisionada.
 
 ### RF-05 Borrado
 - Botón `x` sutil por fila. **Sin confirmación**. Elimina el registro.
 
 ### RF-06 Contadores y estados
-- `Consumed`: countdown hasta el próximo reset diario a las **21:00:00** en la zona horaria configurada.
+- Si `limit_reached = 0` (`Not Limit reached`) o `tag = Unknown`: sin contador (Verde / `—`). El campo `limit_reached_at` se conserva y se muestra como dato informativo (“registrado a las HH:MM”).
+- `Consumed` con `limit_reached = 1`: countdown hasta el próximo reset diario a las **21:00:00** en la zona horaria configurada; `limit_reached_at` se muestra como hora de registro.
   - Si `ahora < hoy 21:00 tz` → objetivo = hoy 21:00.
   - Si `ahora >= hoy 21:00 tz` → objetivo = mañana 21:00.
-- `200k`: countdown de **5 horas** desde `cooldown_started_at`.
-- `Unknown`: sin contador.
-- Al llegar a 0: el registro pasa a **Verde (Reiniciado/Disponible)**. **No se elimina**.
+- `200k` con `limit_reached = 1`: countdown de **5 horas** desde `limit_reached_at`.
+- Al llegar a 0: el registro pasa a **Verde (Reiniciado/Disponible)**. **No se elimina** ni se borra `limit_reached_at`.
 - Umbral Amarillo: por defecto **120 minutos (2 h)** antes del fin del cooldown; configurable.
   - Rojo: restante > umbral.
   - Amarillo: 0 < restante <= umbral.
@@ -83,7 +95,8 @@ Herramienta personal para llevar control de IPs públicas cuyo “Free Limit”/
 - **Disponibilidad:** servicio 24/7 en droidian (systemd/servicio).
 - **Rendimiento:** lista pequeña (decenas/cientos de IPs), sin paginación necesaria.
 - **Seguridad:** auth JWT, password en `.env`, CORS restringido, rate-limit login.
-- **Portabilidad:** Python 3 stdlib (preferido) o Node; sin dependencias pesadas.
+- **Portabilidad:** Node.js >=22.13 con módulos integrados (sin dependencias npm obligatorias para el MVP; persistencia con 
+ode:sqlite).
 - **Mantenibilidad:** código modular (server/web separados).
 
 ## 6. Modelo de datos
@@ -95,9 +108,12 @@ Herramienta personal para llevar control de IPs públicas cuyo “Free Limit”/
 | ip | TEXT UNIQUE NOT NULL | IPv4 o IPv6 normalizada |
 | tag | TEXT NOT NULL | `Consumed` \| `200k` \| `Unknown` |
 | note | TEXT NOT NULL DEFAULT '' | máx 14 chars |
-| cooldown_started_at | TEXT NULL | ISO UTC; inicio cooldown (marca/manual) |
+| limit_reached | INTEGER NOT NULL DEFAULT 1 | `Limit reached` = 1, `Not Limit reached` = 0 |
+| limit_reached_at | TEXT NULL | ISO UTC; instante en que se registró el límite |
 | created_at | TEXT NOT NULL | ISO UTC |
 | updated_at | TEXT NOT NULL | ISO UTC |
+
+Aún no hay implementación ni migración: cambio limpio de especificación al modelo `limit_reached` + `limit_reached_at`.
 
 ### Tabla `settings`
 | key | value (ejemplo) |
@@ -111,14 +127,20 @@ Herramienta personal para llevar control de IPs públicas cuyo “Free Limit”/
 - IPv6: normalizar forma canónica (stdlib `ipaddress` / equivalente JS).
 - Duplicado se compara por forma normalizada.
 - Nota: trim; máximo 14 caracteres (cortar o rechazar; definir en implementación: rechazar con mensaje).
+- `HH:MM`: validar `00:00`–`23:59`; se recibe en hora local de la zona configurada (default `Etc/GMT+3`, GMT-3 fijo), se asocia a la fecha actual del servidor y se convierte a UTC para guardar en `limit_reached_at`. Si ese instante queda en el futuro respecto a `server_now`, se interpreta como el día anterior (registro de una hora ya pasada).
 
 ## 8. Casos borde
 - IP inválida / vacía.
 - Duplicada en alta individual o dentro del lote.
-- Lote mezcla válidas, inválidas y duplicadas.
+- Lote mezcla válidas, inválidas y duplicadas; líneas con `HH:MM` inválido se reportan y omiten, agregando las válidas.
+- Lote con líneas `IP - Limit reached - HH:MM` / `IP - Not Limit reached - HH:MM` (o `|`), estado sin `HH:MM`, y `HH:MM` sin estado.
+- Múltiples rotaciones de IP en un mismo día: cada IP conserva su propia hora registrada y estado.
+- `HH:MM` local cae en el futuro respecto a `server_now` → se asocia al día anterior.
+- `Not Limit reached` o `Unknown` con `limit_reached_at` presente → sin contador, hora visible como dato informativo.
+- Cambio manual de estado a `Limit reached` (`HH:MM` opcional, por defecto ahora) y vuelta a `Not Limit reached`, con la misma validación de IP/duplicados.
 - Cambio de zona horaria con contadores activos.
 - Cruce de 21:00 (Consumed pasa a Verde) durante la sesión.
-- 200k cumple 5 h durante la sesión.
+- 200k cumple 5 h desde `limit_reached_at` durante la sesión.
 - Reloj del servidor/cliente desfasado (se usa hora del servidor en API; UI recalcula con delta).
 - DB vacía / corrupta (init seguro).
 - Token expirado → forzar re-login.

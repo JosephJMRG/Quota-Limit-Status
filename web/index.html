@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPs con cuota agotada</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <main id="login-view" class="login-view">
+    <form id="login-form" class="card login-card" autocomplete="on">
+      <h1>IPs con cuota agotada</h1>
+      <p class="muted">Acceso protegido. Ingrese la contraseña para consultar el estado de las IPs.</p>
+      <div class="field">
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" name="password" type="password" required autocomplete="current-password" autofocus>
+      </div>
+      <button id="login-btn" type="submit" class="btn btn-primary">Ingresar</button>
+      <p id="login-error" class="msg" role="alert" aria-live="polite"></p>
+    </form>
+  </main>
+
+  <div id="app-view" class="app" hidden>
+    <header class="card dashboard">
+      <div class="dashboard-head">
+        <div>
+          <h1>IPs con cuota agotada</h1>
+          <p id="dashboard-subtitle" class="muted">Reset Consumed: 21:00 (zona configurable, default GMT-3)</p>
+        </div>
+        <div class="dashboard-actions">
+          <span id="refresh-indicator" class="refresh-indicator">Auto-refresco: 5 s</span>
+          <button id="refresh-btn" type="button" class="btn">Actualizar ahora</button>
+        </div>
+      </div>
+      <div class="counters">
+        <div class="counter"><span class="counter-label">Total</span><strong id="count-total">0</strong></div>
+        <div class="counter"><span class="counter-label">Consumed</span><strong id="count-consumed">0</strong></div>
+        <div class="counter"><span class="counter-label">200k</span><strong id="count-200k">0</strong></div>
+        <div class="counter"><span class="counter-label">Unknown</span><strong id="count-unknown">0</strong></div>
+      </div>
+      <p id="global-message" class="msg" role="status" aria-live="polite"></p>
+    </header>
+
+    <section class="card" aria-labelledby="alta-title">
+      <h2 id="alta-title">Agregar IPs</h2>
+      <form id="add-form" novalidate>
+        <div class="form-grid">
+          <div class="field field-wide">
+            <label for="ips-input">IP(s), una por línea</label>
+            <textarea id="ips-input" rows="4" spellcheck="false" placeholder="181.42.153.89&#10;181.42.153.12 - Limit reached - 02:56&#10;181.42.153.37 - Not Limit reached - 03:22"></textarea>
+            <p class="hint">Formatos admitidos: <code>IP</code>, <code>IP - Limit reached - HH:MM</code>, <code>IP - Not Limit reached - HH:MM</code> (separador <code>-</code> o <code>|</code>). HH:MM es la hora de registro en la zona configurada.</p>
+          </div>
+          <div class="field">
+            <label for="note-input">Nota (máx. 14 caracteres)</label>
+            <input id="note-input" type="text" maxlength="14" autocomplete="off" placeholder="router">
+          </div>
+          <div class="field">
+            <label for="tag-input">Tag</label>
+            <select id="tag-input">
+              <option value="Consumed">Consumed</option>
+              <option value="200k">200k</option>
+              <option value="Unknown">Unknown</option>
+            </select>
+          </div>
+          <div class="field field-submit">
+            <button id="add-btn" type="submit" class="btn btn-primary">Agregar</button>
+          </div>
+        </div>
+        <div class="detect-row">
+          <label for="detect-family">Detección de IP pública</label>
+          <select id="detect-family">
+            <option value="ipv4">IPv4</option>
+            <option value="ipv6">IPv6</option>
+          </select>
+          <button id="detect-fill-btn" type="button" class="btn">Detectar IP pública</button>
+          <button id="detect-add-btn" type="button" class="btn">Detectar y agregar</button>
+        </div>
+        <p id="detect-message" class="msg" role="status" aria-live="polite"></p>
+        <p id="batch-summary" class="msg" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="list-title">
+      <div class="section-head">
+        <h2 id="list-title">Listado de IPs</h2>
+        <span class="muted">Agrupado por estado</span>
+      </div>
+      <div id="list-scroll" class="list-scroll">
+        <div class="group" data-group="red">
+          <div class="group-head group-head-red">
+            <strong>Rojo</strong>
+            <span>Límite alcanzado · mucho tiempo de espera</span>
+            <span id="group-count-red" class="group-count">0</span>
+          </div>
+          <div id="group-red" class="group-body"></div>
+        </div>
+        <div class="group" data-group="yellow">
+          <div class="group-head group-head-yellow">
+            <strong>Amarillo</strong>
+            <span>Pronto a refrescar</span>
+            <span id="group-count-yellow" class="group-count">0</span>
+          </div>
+          <div id="group-yellow" class="group-body"></div>
+        </div>
+        <div class="group" data-group="green">
+          <div class="group-head group-head-green">
+            <strong>Verde</strong>
+            <span>Reiniciado / disponible</span>
+            <span id="group-count-green" class="group-count">0</span>
+          </div>
+          <div id="group-green" class="group-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="settings-title">
+      <h2 id="settings-title">Configuración</h2>
+      <form id="settings-form" class="settings-grid">
+        <div class="field">
+          <label for="tz-input">Zona horaria</label>
+          <select id="tz-input"></select>
+        </div>
+        <div class="field">
+          <label for="threshold-input">Umbral Amarillo (minutos)</label>
+          <input id="threshold-input" type="number" min="0" max="10080" step="1" value="120" required>
+        </div>
+        <div class="field field-submit">
+          <button id="settings-btn" type="submit" class="btn btn-primary">Guardar configuración</button>
+        </div>
+      </form>
+      <p id="settings-message" class="msg" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
