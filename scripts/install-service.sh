@@ -5,20 +5,24 @@ set -euo pipefail
 
 SERVICE_NAME="${SERVICE_NAME:-page-quotalimit}"
 APP_DIR="${APP_DIR:-$HOME/services/Page-QuotaLimit}"
-PYTHON_BIN="${PYTHON_BIN:-/usr/bin/python3}"
+NODE_BIN="${NODE_BIN:-$(command -v node || true)}"
 UNIT_DIR="$HOME/.config/systemd/user"
 UNIT_FILE="$UNIT_DIR/${SERVICE_NAME}.service"
 
 echo "==> Instalando servicio ${SERVICE_NAME}"
 echo "    APP_DIR=${APP_DIR}"
-echo "    PYTHON_BIN=${PYTHON_BIN}"
+echo "    NODE_BIN=${NODE_BIN}"
 
 if [ ! -d "$APP_DIR" ]; then
   echo "ERROR: no existe APP_DIR: $APP_DIR" >&2
   exit 1
 fi
+if [ -z "$NODE_BIN" ] || [ ! -x "$NODE_BIN" ]; then
+  echo "ERROR: no se encontró node en PATH. Instala Node.js >=22.13 y/o define NODE_BIN." >&2
+  exit 1
+fi
 if [ ! -f "$APP_DIR/.env" ]; then
-  echo "ERROR: falta $APP_DIR/.env (copia .env.example y define valores reales)." >&2
+  echo "ERROR: falta $APP_DIR/.env (copia .env.example y define valores reales; .env.example es la plantilla versionable de la raíz)." >&2
   exit 1
 fi
 
@@ -33,7 +37,7 @@ Wants=network-online.target
 Type=simple
 WorkingDirectory=${APP_DIR}
 EnvironmentFile=${APP_DIR}/.env
-ExecStart=${PYTHON_BIN} server/app.py
+ExecStart=${NODE_BIN} server/app.js
 Restart=always
 RestartSec=3
 

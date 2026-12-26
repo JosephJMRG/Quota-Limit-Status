@@ -30,7 +30,7 @@ JWT_TTL_HOURS=720
 DB_PATH=./data/quota.db
 
 # Origen permitido para CORS (dominio desde el que se sirve la web).
-# - En producción: http://ocq.jmrg.cl:1715 (o https si usas túnel/proxy).
+# - En producción: https://ocq.jmrg.cl:1715
 # - Para pruebas locales: http://localhost:1715
-CORS_ORIGIN=http://ocq.jmrg.cl:1715
+CORS_ORIGIN=https://ocq.jmrg.cl:1715
 ```

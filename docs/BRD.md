@@ -5,13 +5,13 @@
 |---|---|
 | Proyecto | Page-QuotaLimit |
 | Producto | Panel web para control de IPs con cuota agotada |
-| Versión doc | 1.0 |
+| Versión doc | 1.1 |
 | Fecha | 2026-12-26 |
 | Dueño / stakeholder | Joseph (usuario único) |
-| Estado | Aprobado para planificación / pendiente de implementación |
+| Estado | Implementado en v1.1; pendiente de despliegue en droidian |
 
 ## 1. Resumen ejecutivo
-Al reiniciar el router para cambiar IP pública, algunas IPs quedan con cuota agotada (`Free Limit Reached`) u otros estados de cooldown. Hoy no hay un registro central y confiable para saber qué IPs están bloqueadas y cuándo vuelven a estar disponibles. Se necesita una página simple, accesible desde cualquier dispositivo, que registre IPs y muestre el tiempo restante de recuperación.
+Al reiniciar el router para cambiar IP pública, algunas IPs quedan con cuota agotada (`Free Limit Reached`) u otros estados de cooldown. Hoy no hay un registro central y confiable para saber qué IPs están bloqueadas y cuándo vuelven a estar disponibles. Se necesita una página simple, accesible desde cualquier dispositivo, que registre IPs y muestre el tiempo restante de recuperación. En un mismo día la IP puede rotar varias veces, por lo que cada IP conserva su propio estado (`Limit reached` / `Not Limit reached`) y la hora del reloj a la que se registró que entró en límite, no un tiempo restante.
 
 ## 2. Problema de negocio
 - Las IPs rotan manualmente (reinicio router) y se pierde el rastro de cuáles están agotadas.
@@ -27,8 +27,9 @@ Al reiniciar el router para cambiar IP pública, algunas IPs quedan con cuota ag
 ## 4. Alcance
 
 ### Incluido (MVP)
-- Registro de IP pública IPv4/IPv6 con tag y nota corta.
-- Alta manual, detección de IP pública, y alta múltiple (una por línea).
+- Registro de IP pública IPv4/IPv6 con tag, nota corta, estado de límite y hora registrada.
+- Alta manual, detección de IP pública, y alta múltiple (una por línea, con estado/hora registrada opcional).
+- Cambio manual de estado (`Limit reached` / `Not Limit reached`) sobre IPs activas.
 - Dashboard con contadores por estado/tag.
 - Contadores regresivos por regla de negocio (Consumed / 200k / Unknown).
 - Estados visuales Rojo / Amarillo / Verde; las IPs no se eliminan al vencer.
@@ -55,24 +56,28 @@ Al reiniciar el router para cambiar IP pública, algunas IPs quedan con cuota ag
 - **BR-5** El sistema debe impedir duplicados y señalar la IP existente.
 - **BR-6** El sistema debe estar disponible 24/7 en el servidor personal (droidian).
 - **BR-7** El acceso debe estar protegido por contraseña.
+- **BR-8** El sistema debe permitir dar de alta IPs ya comprometidas conservando su estado (`Limit reached` / `Not Limit reached`) y su hora registrada, y cambiar manualmente el estado de una IP activa cuando alcance el límite antes del siguiente reset.
 
 ## 7. Reglas de negocio
 - **RN-1** Tags permitidos: `Consumed`, `200k`, `Unknown`.
 - **RN-2** `Consumed`: la cuota se reinicia a las **21:00:00** en la zona horaria configurada. Por defecto **GMT-3 fijo** (offset -03:00).
-- **RN-3** `200k`: la cuota se recupera **5 horas** después de marcarla.
-- **RN-4** `Unknown`: no tiene contador.
+- **RN-3** `200k` con `Limit reached`: la cuota se recupera **5 horas** después de la hora registrada del límite (`limit_reached_at`).
+- **RN-4** `Unknown`, o cualquier IP con `Not Limit reached`: no tiene contador (Verde / `—`); si existe hora registrada, se muestra como dato informativo (“registrado a las HH:MM”).
 - **RN-5** Umbral Amarillo por defecto: **2 horas** antes del fin (configurable).
 - **RN-6** Estado:
-  - Rojo = cooldown activo y restante > umbral.
-  - Amarillo = cooldown activo y restante <= umbral.
-  - Verde = cooldown cumplido / disponible (no se elimina).
+  - Rojo = `Limit reached` con cooldown activo y restante > umbral.
+  - Amarillo = `Limit reached` con cooldown activo y restante <= umbral.
+  - Verde = cooldown cumplido / disponible, `Not Limit reached` o `Unknown` (no se elimina).
 - **RN-7** La zona horaria es configurable (todas las zonas IANA/UTC/GMT/offset). Al cambiarla se recalculan todas las IPs.
 - **RN-8** No se eliminan registros por vencimiento; el borrado es manual (botón `x`).
+- **RN-9** Cada IP registra `limit_reached` (`Limit reached` = 1, `Not Limit reached` = 0) y `limit_reached_at` (instante ISO UTC en que se registró el límite). Las horas como `02:51`, `02:56`, `02:59`, `03:03`, `03:05`, `03:11`, `03:22` son **horas del reloj de registro** de cada IP, no tiempo restante; en un mismo día una IP puede rotar varias veces y cada una conserva su propia hora.
+- **RN-10** `HH:MM` se recibe en hora local de la zona configurada (default `Etc/GMT+3`, GMT-3 fijo), válido `00:00`–`23:59`; se asocia a la fecha actual del servidor y se convierte a UTC. Si ese instante queda en el futuro respecto a `server_now`, se interpreta como el día anterior.
+- **RN-11** En alta por lote, las líneas inválidas se reportan y omiten, agregando las válidas (comportamiento tolerante aprobado).
 
 ## 8. Supuestos
 - El droidian permanece encendido y con red.
 - Existe DDNS `josephjmrg.ddns.net` actualizado.
-- Python 3 disponible en droidian (fallback: Node).
+- Node.js >=22.13 disponible en droidian (confirmado instalado; verificar versión).
 - El usuario definirá la contraseña/JWT real en `.env`.
 
 ## 9. Dependencias
@@ -92,5 +97,7 @@ Al reiniciar el router para cambiar IP pública, algunas IPs quedan con cuota ag
 ## 11. Criterios de éxito
 - El usuario puede agregar una IP y verla persistida tras recargar desde otro dispositivo.
 - El contador muestra correctamente el tiempo restante y cambia a Verde al cumplirse.
+- El usuario puede dar de alta un lote de IPs ya comprometidas conservando cada estado y hora registrada, y el lote tolerante agrega las válidas y reporta las inválidas.
+- El usuario puede cambiar manualmente una IP activa a `Limit reached` (con `HH:MM` opcional) y volver a `Not Limit reached`; el estado persiste.
 - La página funciona en Brave/Firefox móvil y escritorio.
 - El servicio se recupera tras reinicio del host (servicio systemd).

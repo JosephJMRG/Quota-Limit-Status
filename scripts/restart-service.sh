@@ -23,5 +23,5 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 
 echo "No se encontró unidad systemd '${SERVICE_NAME}'." >&2
-echo "Si corres el proceso a mano, detenlo y vuelve a ejecutar: python3 server/app.py" >&2
+echo "Si corres el proceso a mano, detenlo y vuelve a ejecutar: node server/app.js" >&2
 exit 1
