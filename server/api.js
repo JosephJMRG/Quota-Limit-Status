@@ -341,6 +341,14 @@ function handlePutSettings(req, res, body, db) {
     }
     patch.yellow_threshold_min = value;
   }
+  if (Object.hasOwn(body, 'green_auto_delete_hours')) {
+    const raw = body.green_auto_delete_hours;
+    const value = typeof raw === 'number' ? raw : (typeof raw === 'string' && /^\d+(\.\d+)?$/.test(raw.trim()) ? Number(raw.trim()) : NaN);
+    if (!Number.isFinite(value) || value < 0 || value > 8760) {
+      return fail(res, 400, 'invalid_green_auto_delete_hours', 'green_auto_delete_hours debe ser un número entre 0 y 8760 (0 desactiva).');
+    }
+    patch.green_auto_delete_hours = value;
+  }
   if (Object.keys(patch).length === 0) {
     return fail(res, 400, 'invalid_payload', 'No se proporcionaron ajustes válidos.');
   }
@@ -416,8 +424,22 @@ export function createHandler(config, db) {
     const settings = getSettings(db);
 
     if (pathname === '/api/state' && req.method === 'GET') {
-      const ips = listIps(db).map(record => ({ ...record, ...computeStatus(record, settings, now) }));
-      return json(res, 200, { server_now: toIso(now), settings, ips });
+      const deleteHours = Number(settings.green_auto_delete_hours);
+      const autoDeleteMs = Number.isFinite(deleteHours) && deleteHours > 0 ? deleteHours * 3600 * 1000 : null;
+      const kept = [];
+      for (const record of listIps(db)) {
+        const status = computeStatus(record, settings, now);
+        if (autoDeleteMs !== null && status.status === 'GREEN') {
+          const refIso = status.ends_at || record.updated_at || record.limit_reached_at || record.created_at;
+          const refMs = refIso ? Date.parse(refIso) : NaN;
+          if (Number.isFinite(refMs) && now.getTime() - refMs >= autoDeleteMs) {
+            deleteIp(db, record.id);
+            continue;
+          }
+        }
+        kept.push({ ...record, ...status });
+      }
+      return json(res, 200, { server_now: toIso(now), settings, ips: kept });
     }
     if (pathname === '/api/settings' && req.method === 'GET') {
       return json(res, 200, settings);

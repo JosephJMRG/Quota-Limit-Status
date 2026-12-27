@@ -110,6 +110,21 @@ export function hhmmToUtcIso(hhmm, tz, now = new Date()) {
   return toIso(result);
 }
 
+// Primer reset >= reference (momento de registro). Si no hay referencia, usa now.
+export function consumedEnd(tz, resetHHMM = '21:00', reference = new Date()) {
+  const parsed = parseHHMM(resetHHMM);
+  if (!parsed) return null;
+  const ref = reference instanceof Date ? reference : new Date(reference);
+  if (!Number.isFinite(ref.getTime())) return null;
+  const local = zonedParts(ref, tz);
+  let candidate = wallToUtc(tz, Date.UTC(local.year, local.month - 1, local.day, parsed.hour, parsed.minute, 0));
+  if (candidate.getTime() < ref.getTime()) {
+    candidate = wallToUtc(tz, Date.UTC(local.year, local.month - 1, local.day + 1, parsed.hour, parsed.minute, 0));
+  }
+  return candidate;
+}
+
+// Compat: siguiente reset desde now (usado por UI legacy / tests).
 export function nextConsumedReset(tz, resetHHMM = '21:00', now = new Date()) {
   const parsed = parseHHMM(resetHHMM);
   if (!parsed) return null;
@@ -126,7 +141,10 @@ export function computeStatus(record, settings, now = new Date()) {
 
   let end = null;
   if (record.tag === 'Consumed') {
-    end = nextConsumedReset(settings.tz, settings.consumed_reset_time, now);
+    // El fin se ancla al momento en que se marcó la IP (limit_reached_at).
+    // Una vez pasado ese reset, la IP queda GREEN y no reinicia al día siguiente.
+    const ref = record.limit_reached_at ? new Date(record.limit_reached_at) : now;
+    end = consumedEnd(settings.tz, settings.consumed_reset_time, ref);
   } else if (record.tag === '200k' && record.limit_reached_at) {
     const start = Date.parse(record.limit_reached_at);
     if (Number.isFinite(start)) end = new Date(start + 5 * 3600 * 1000);

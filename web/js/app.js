@@ -201,15 +201,15 @@ async function onListSubmit(event) {
 async function onSettingsSubmit(event) {
   event.preventDefault();
   ui.setMessage(ui.els.settingsMessage, '');
-  const { tz, yellow_threshold_min } = ui.getSettingsForm();
-  if (!tz || !Number.isInteger(yellow_threshold_min) || yellow_threshold_min < 0) {
-    ui.setMessage(ui.els.settingsMessage, 'Ingrese una zona horaria y un umbral válido (minutos enteros ≥ 0).', 'error');
+  const { tz, yellow_threshold_min, green_auto_delete_hours } = ui.getSettingsForm();
+  if (!tz || !Number.isInteger(yellow_threshold_min) || yellow_threshold_min < 0 || !Number.isFinite(green_auto_delete_hours) || green_auto_delete_hours < 0) {
+    ui.setMessage(ui.els.settingsMessage, 'Ingrese zona horaria, umbral amarillo y auto-borrado en verde validos (0 desactiva).', 'error');
     return;
   }
   ui.els.settingsBtn.disabled = true;
   try {
-    await api.updateSettings({ tz, yellow_threshold_min });
-    ui.setMessage(ui.els.settingsMessage, 'Configuración guardada; estados recalculados.', 'ok');
+    await api.updateSettings({ tz, yellow_threshold_min, green_auto_delete_hours });
+    ui.setMessage(ui.els.settingsMessage, 'Configuracion guardada; estados recalculados.', 'ok');
     await refreshState({ silent: true });
   } catch (err) {
     ui.setMessage(ui.els.settingsMessage, err.message, 'error');

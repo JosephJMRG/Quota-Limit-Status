@@ -60,14 +60,16 @@ Herramienta personal para llevar control de IPs públicas cuyo “Free Limit”/
 
 ### RF-05 Borrado
 - Botón `x` sutil por fila. **Sin confirmación**. Elimina el registro.
+- **Auto-borrado en Verde**: cuando una IP lleva en estado Verde más de `green_auto_delete_hours` (configurable, por defecto **2 horas**), se elimina automáticamente de la tabla. `0` desactiva el auto-borrado.
+  - Referencia de "tiempo en verde": para cooldowns vencidos (`Consumed`/`200k`) se usa el fin del cooldown (`ends_at`); para registros sin cooldown activo (`limit_reached=0`/`Unknown`) se usa `updated_at`/`limit_reached_at`.
 
 ### RF-06 Contadores y estados
 - Si `limit_reached = 0` (`Not Limit reached`) o `tag = Unknown`: sin contador (Verde / `—`). El campo `limit_reached_at` se conserva y se muestra como dato informativo (“registrado a las HH:MM”).
-- `Consumed` con `limit_reached = 1`: countdown hasta el próximo reset diario a las **21:00:00** en la zona horaria configurada; `limit_reached_at` se muestra como hora de registro.
-  - Si `ahora < hoy 21:00 tz` → objetivo = hoy 21:00.
-  - Si `ahora >= hoy 21:00 tz` → objetivo = mañana 21:00.
+- `Consumed` con `limit_reached = 1`: countdown hasta el **primer reset 21:00:00** (zona configurada) que ocurre **desde `limit_reached_at`** (momento en que se marcó la IP).
+  - El fin se ancla al registro: si se marcó antes de las 21:00, vence a las 21:00 de ese mismo día; si se marcó a las 21:00 o después, vence a las 21:00 del día siguiente.
+  - Al llegar a 0 la IP pasa a **Verde** y **permanece en Verde** (no se reinicia el cooldown al día siguiente) hasta que el usuario la marque de nuevo como limitada o la elimine.
 - `200k` con `limit_reached = 1`: countdown de **5 horas** desde `limit_reached_at`.
-- Al llegar a 0: el registro pasa a **Verde (Reiniciado/Disponible)**. **No se elimina** ni se borra `limit_reached_at`.
+- Al llegar a 0: el registro pasa a **Verde (Reiniciado/Disponible)**. **No se elimina por el cooldown** ni se borra `limit_reached_at`; puede ser eliminado manualmente o por la regla de auto-borrado en verde (RF-05).
 - Umbral Amarillo: por defecto **120 minutos (2 h)** antes del fin del cooldown; configurable.
   - Rojo: restante > umbral.
   - Amarillo: 0 < restante <= umbral.
@@ -121,6 +123,7 @@ Aún no hay implementación ni migración: cambio limpio de especificación al m
 | tz | `Etc/GMT+3` (default, GMT-3 fijo) |
 | yellow_threshold_min | `120` |
 | consumed_reset_time | `21:00` |
+| green_auto_delete_hours | `2` |
 
 ## 7. Reglas de normalización
 - IPv4: validar octetos 0-255.
@@ -139,7 +142,7 @@ Aún no hay implementación ni migración: cambio limpio de especificación al m
 - `Not Limit reached` o `Unknown` con `limit_reached_at` presente → sin contador, hora visible como dato informativo.
 - Cambio manual de estado a `Limit reached` (`HH:MM` opcional, por defecto ahora) y vuelta a `Not Limit reached`, con la misma validación de IP/duplicados.
 - Cambio de zona horaria con contadores activos.
-- Cruce de 21:00 (Consumed pasa a Verde) durante la sesión.
+- Cruce de 21:00 (Consumed pasa a Verde) durante la sesión y **no vuelve a Rojo** al día siguiente (queda Verde hasta nueva marca).
 - 200k cumple 5 h desde `limit_reached_at` durante la sesión.
 - Reloj del servidor/cliente desfasado (se usa hora del servidor en API; UI recalcula con delta).
 - DB vacía / corrupta (init seguro).

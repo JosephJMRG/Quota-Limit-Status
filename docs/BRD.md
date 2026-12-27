@@ -60,7 +60,7 @@ Al reiniciar el router para cambiar IP pública, algunas IPs quedan con cuota ag
 
 ## 7. Reglas de negocio
 - **RN-1** Tags permitidos: `Consumed`, `200k`, `Unknown`.
-- **RN-2** `Consumed`: la cuota se reinicia a las **21:00:00** en la zona horaria configurada. Por defecto **GMT-3 fijo** (offset -03:00).
+- **RN-2** `Consumed`: la cuota se reinicia al **primer 21:00:00** (zona configurada, default GMT-3 fijo) contado desde la hora en que se marcó la IP. Al vencer queda Verde y no se reinicia al día siguiente.
 - **RN-3** `200k` con `Limit reached`: la cuota se recupera **5 horas** después de la hora registrada del límite (`limit_reached_at`).
 - **RN-4** `Unknown`, o cualquier IP con `Not Limit reached`: no tiene contador (Verde / `—`); si existe hora registrada, se muestra como dato informativo (“registrado a las HH:MM”).
 - **RN-5** Umbral Amarillo por defecto: **2 horas** antes del fin (configurable).
@@ -69,7 +69,7 @@ Al reiniciar el router para cambiar IP pública, algunas IPs quedan con cuota ag
   - Amarillo = `Limit reached` con cooldown activo y restante <= umbral.
   - Verde = cooldown cumplido / disponible, `Not Limit reached` o `Unknown` (no se elimina).
 - **RN-7** La zona horaria es configurable (todas las zonas IANA/UTC/GMT/offset). Al cambiarla se recalculan todas las IPs.
-- **RN-8** No se eliminan registros por vencimiento; el borrado es manual (botón `x`).
+- **RN-8** El vencimiento del cooldown no borra el registro (pasa a Verde y permanece). Los registros en Verde se auto-eliminan tras `green_auto_delete_hours` (default 2h, configurable; 0 desactiva). Borrado manual con `x`.
 - **RN-9** Cada IP registra `limit_reached` (`Limit reached` = 1, `Not Limit reached` = 0) y `limit_reached_at` (instante ISO UTC en que se registró el límite). Las horas como `02:51`, `02:56`, `02:59`, `03:03`, `03:05`, `03:11`, `03:22` son **horas del reloj de registro** de cada IP, no tiempo restante; en un mismo día una IP puede rotar varias veces y cada una conserva su propia hora.
 - **RN-10** `HH:MM` se recibe en hora local de la zona configurada (default `Etc/GMT+3`, GMT-3 fijo), válido `00:00`–`23:59`; se asocia a la fecha actual del servidor y se convierte a UTC. Si ese instante queda en el futuro respecto a `server_now`, se interpreta como el día anterior.
 - **RN-11** En alta por lote, las líneas inválidas se reportan y omiten, agregando las válidas (comportamiento tolerante aprobado).

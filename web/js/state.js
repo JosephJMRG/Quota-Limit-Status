@@ -8,7 +8,7 @@ export const state = {
   jwt: loadAuth(),
   serverNowMs: null,
   syncedClientMs: 0,
-  settings: { tz: 'Etc/GMT+3', yellow_threshold_min: 120, consumed_reset_time: '21:00' },
+  settings: { tz: 'Etc/GMT+3', yellow_threshold_min: 120, consumed_reset_time: '21:00', green_auto_delete_hours: 2 },
   ips: [],
   highlightId: null,
   highlightUntil: 0,
@@ -33,10 +33,12 @@ export function clearToken() {
 export function applyServerState(data) {
   state.syncedClientMs = Date.now();
   state.serverNowMs = Date.parse(data.server_now) || state.syncedClientMs;
+  const greenHours = Number(data.settings?.green_auto_delete_hours ?? state.settings.green_auto_delete_hours);
   state.settings = {
     tz: data.settings?.tz || state.settings.tz,
     yellow_threshold_min: Number(data.settings?.yellow_threshold_min ?? state.settings.yellow_threshold_min),
     consumed_reset_time: data.settings?.consumed_reset_time || state.settings.consumed_reset_time,
+    green_auto_delete_hours: Number.isFinite(greenHours) && greenHours >= 0 ? greenHours : 2,
   };
   state.ips = Array.isArray(data.ips) ? data.ips : [];
 }
@@ -76,6 +78,21 @@ function zonedToUtc(year, month, day, hour, minute, tz) {
   return ts;
 }
 
+// Primer reset >= referenceMs (momento de registro). Debe coincidir con backend.
+export function consumedEndMs(referenceMs, tz, resetTime) {
+  const [rh, rm] = String(resetTime || '21:00').split(':').map(Number);
+  const hour = Number.isFinite(rh) ? rh : 21;
+  const minute = Number.isFinite(rm) ? rm : 0;
+  const ref = Number.isFinite(referenceMs) ? referenceMs : Date.now();
+  const p = tzParts(ref, tz);
+  let target = zonedToUtc(p.year, p.month, p.day, hour, minute, tz);
+  if (target < ref) {
+    const next = tzParts(ref + 86400000, tz);
+    target = zonedToUtc(next.year, next.month, next.day, hour, minute, tz);
+  }
+  return target;
+}
+
 export function nextConsumedResetMs(nowMs, tz, resetTime) {
   const [rh, rm] = String(resetTime || '21:00').split(':').map(Number);
   const hour = Number.isFinite(rh) ? rh : 21;
@@ -95,7 +112,11 @@ export function cooldownEndMs(ip, settings, nowMs) {
     const start = Date.parse(ip.limit_reached_at);
     return Number.isFinite(start) ? start + 5 * 3600 * 1000 : null;
   }
-  if (ip.tag === 'Consumed') return nextConsumedResetMs(nowMs, settings.tz, settings.consumed_reset_time);
+  if (ip.tag === 'Consumed') {
+    const ref = Date.parse(ip.limit_reached_at);
+    const refMs = Number.isFinite(ref) ? ref : nowMs;
+    return consumedEndMs(refMs, settings.tz, settings.consumed_reset_time);
+  }
   return null;
 }
 

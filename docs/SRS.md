@@ -72,7 +72,7 @@ Sistema web cliente-servidor. Backend en droidian (Node.js >=22.13, módulo inte
   - `GREEN` si `remaining <= 0` o sin cooldown aplicable.
   - `YELLOW` si `0 < remaining <= yellow_threshold`.
   - `RED` si `remaining > yellow_threshold`.
-- **SRS-CALC-07**: Al vencer, el registro permanece (estado GREEN), sin borrar `limit_reached_at` ni el registro.
+- **SRS-CALC-07**: Al vencer, el registro permanece en estado GREEN y **no reinicia** el cooldown al día siguiente; conserva `limit_reached_at` hasta que el usuario lo cambie o lo elimine.
 - **SRS-CALC-08**: Interpretación de `HH:MM`: validar `00:00`–`23:59`; se recibe en hora local de la zona configurada (default `Etc/GMT+3`), se asocia a la fecha actual del servidor y se convierte a UTC para guardar en `limit_reached_at`. Si el instante resultante queda en el futuro respecto a `server_now`, se interpreta como el día anterior.
 
 ### 3.4 Configuración
@@ -80,6 +80,7 @@ Sistema web cliente-servidor. Backend en droidian (Node.js >=22.13, módulo inte
 - **SRS-CFG-02**: Aceptar zonas IANA/UTC/GMT/offset válidas.
 - **SRS-CFG-03**: `yellow_threshold_min` configurable; default 120.
 - **SRS-CFG-04**: Cambio de tz/umbral recalcula estados en UI para todos los registros.
+- **SRS-CFG-05**: `green_auto_delete_hours` configurable; default 2. Una IP en GREEN se elimina automáticamente cuando lleva >= ese tiempo en verde (`0` desactiva).
 
 ### 3.5 UI
 - **SRS-UI-01**: Dashboard con total/Consumed/200k/Unknown.
@@ -88,7 +89,7 @@ Sistema web cliente-servidor. Backend en droidian (Node.js >=22.13, módulo inte
 - **SRS-UI-04**: Duplicado => highlight temporal + scroll a fila existente.
 - **SRS-UI-05**: Lista agrupada en Rojo/Amarillo/Verde, filas compactas, ~14 visibles con scroll.
 - **SRS-UI-06**: Auto-refresh cada 5s y botón manual.
-- **SRS-UI-07**: Borrado con `x` sin confirmación.
+- **SRS-UI-07**: Borrado con `x` sin confirmación. Además, auto-borrado configurable de IPs en verde tras `green_auto_delete_hours` (default 2h, 0 desactiva).
 - **SRS-UI-08**: Responsive móvil/escritorio; Brave/Firefox.
 - **SRS-UI-09**: Mostrar por fila el estado `Limit reached` / `Not Limit reached` y la hora registrada (“registrado a las HH:MM”); sin contador si `limit_reached = 0` o `Unknown`.
 - **SRS-UI-10**: Acción de cambio manual de estado en edición (`Limit reached` con `HH:MM` opcional / `Not Limit reached`).

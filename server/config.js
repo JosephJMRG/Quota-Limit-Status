@@ -75,12 +75,8 @@ export function loadConfig(env = process.env) {
     key: cfg.key,
     ttlHours,
     dbPath,
-<<<<<<< HEAD
     corsOrigin: get('CORS_ORIGIN', 'https://ocq.jmrg.cl'),
     tlsCertPath,
     tlsKeyPath,
-=======
-    corsOrigin: get('CORS_ORIGIN', 'http://ocq.jmrg.cl:1715'),
->>>>>>> 50a962939b9d80f045b1ab0b310511f6ca704754
   };
 }

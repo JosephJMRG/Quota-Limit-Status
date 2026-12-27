@@ -77,6 +77,7 @@ export function initUI() {
     settingsForm: byId('settings-form'),
     tzInput: byId('tz-input'),
     thresholdInput: byId('threshold-input'),
+    greenDeleteInput: byId('green-delete-input'),
     settingsBtn: byId('settings-btn'),
     settingsMessage: byId('settings-message'),
   });
@@ -134,11 +135,13 @@ export function renderSettings(settings) {
   if (!options) els.tzInput.append(el('option', '', settings.tz));
   els.tzInput.value = settings.tz;
   els.thresholdInput.value = String(settings.yellow_threshold_min);
+  els.greenDeleteInput.value = String(settings.green_auto_delete_hours ?? 2);
 }
 
 export function getSettingsForm() {
   const threshold = Number(els.thresholdInput.value);
-  return { tz: els.tzInput.value, yellow_threshold_min: threshold };
+  const greenDelete = Number(els.greenDeleteInput.value);
+  return { tz: els.tzInput.value, yellow_threshold_min: threshold, green_auto_delete_hours: greenDelete };
 }
 
 export function getAddForm() {

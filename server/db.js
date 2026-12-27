@@ -23,6 +23,7 @@ const DEFAULTS = [
   ['tz', 'Etc/GMT+3'],
   ['yellow_threshold_min', '120'],
   ['consumed_reset_time', '21:00'],
+  ['green_auto_delete_hours', '2'],
 ];
 
 export function createDb(dbPath) {
@@ -42,10 +43,12 @@ export function getSettings(db) {
   const rows = db.prepare('SELECT key, value FROM settings').all();
   const settings = {};
   for (const row of rows) settings[row.key] = row.value;
+  const greenHours = Number(settings.green_auto_delete_hours ?? DEFAULTS[3][1]);
   return {
     tz: settings.tz ?? DEFAULTS[0][1],
     yellow_threshold_min: Number(settings.yellow_threshold_min ?? DEFAULTS[1][1]),
     consumed_reset_time: settings.consumed_reset_time ?? DEFAULTS[2][1],
+    green_auto_delete_hours: Number.isFinite(greenHours) && greenHours >= 0 ? greenHours : 2,
   };
 }
 

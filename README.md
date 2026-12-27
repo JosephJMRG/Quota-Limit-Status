@@ -16,13 +16,14 @@ Aplicación web para registrar IPs públicas con cuota agotada y ver cuánto fal
 - Dashboard: total, Consumed, 200k, Unknown.
 - Lista en 3 subsecciones por estado: **Rojo** (límite alcanzado, falta mucho), **Amarillo** (pronto a refrescar), **Verde** (reiniciado/disponible). Las IPs no se borran al vencer: pasan a Verde.
 - Contadores:
-  - `Consumed` con `Limit reached`: cuenta regresiva hasta el reset diario **21:00** en la zona horaria configurada (por defecto **GMT-3 fijo**, offset -03:00); la hora registrada se muestra como dato informativo.
+  - `Consumed` con `Limit reached`: cuenta regresiva hasta el **primer reset 21:00** (zona configurada, por defecto **GMT-3 fijo**) contado desde la hora en que se marcó la IP. Al vencer queda en **Verde** y no se reinicia al día siguiente (hay que volver a marcarla como limitada).
   - `200k` con `Limit reached`: cuenta regresiva de **5 horas** desde la hora registrada del límite.
-  - `Not Limit reached` o `Unknown`: sin contador (Verde / `—`); `limit_reached_at` se conserva como dato informativo (“registrado a las HH:MM”).
+  - `Not Limit reached` o `Unknown`: sin contador (Verde / `-`); `limit_reached_at` se conserva como dato informativo ("registrado a las HH:MM").
 - Cambio manual de estado: una IP activa puede pasarse a `Limit reached` (con `HH:MM` opcional del registro, por defecto ahora) o volver a `Not Limit reached`.
-- Umbral “Amarillo”: **2 horas** por defecto (configurable).
+- Umbral "Amarillo": **2 horas** por defecto (configurable).
+- Auto-borrado en verde: una IP en **Verde** se elimina automáticamente tras **2 horas** (configurable; `0` desactiva).
 - Zona horaria configurable (todas las zonas IANA/UTC/GMT/offset disponibles). Al cambiar, se recalculan todas las IPs.
-- Auto-refresco cada **5 s** + botón “Actualizar ahora”.
+- Auto-refresco cada **5 s** + botón "Actualizar ahora".
 - Borrado con `x` sutil (sin confirmación). Edición de IP/nota/tag/estado.
 - Responsive (Brave/Firefox, escritorio y móvil). ~14 filas visibles con scroll.
 

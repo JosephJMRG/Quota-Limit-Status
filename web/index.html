@@ -124,6 +124,10 @@
           <label for="threshold-input">Umbral Amarillo (minutos)</label>
           <input id="threshold-input" type="number" min="0" max="10080" step="1" value="120" required>
         </div>
+        <div class="field">
+          <label for="green-delete-input">Auto-borrar en verde (horas, 0 desactiva)</label>
+          <input id="green-delete-input" type="number" min="0" max="8760" step="0.5" value="2" required>
+        </div>
         <div class="field field-submit">
           <button id="settings-btn" type="submit" class="btn btn-primary">Guardar configuración</button>
         </div>
